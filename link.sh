@@ -7,8 +7,21 @@ readonly DOTFILES_DIR
 readonly TARGET_DIR="${HOME:?HOME must be set}"
 readonly -a PACKAGES=(agents atuin claude codex delegate-skills gh git mise olink opencode pi ssh zed zsh)
 
+# JSON files whose portable keys live in merge/ and are deep-merged into the
+# real file under $HOME instead of being linked (ADR 0029). The target stays a
+# regular file because the owning tools rewrite it with machine-specific state
+# and replace it atomically. Listed explicitly, like PACKAGES, so adding a file
+# under merge/ cannot unexpectedly change $HOME.
+readonly MERGE_DIR="${DOTFILES_DIR}/merge"
+readonly -a MERGED_FILES=(.claude/settings.json)
+
 if ! command -v stow >/dev/null 2>&1; then
   echo "GNU Stow is required. Install it with: brew install stow" >&2
+  exit 1
+fi
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq is required. Install it with: brew install jq" >&2
   exit 1
 fi
 
@@ -154,6 +167,42 @@ drop_stale_pr_skill_links() {
   rmdir -- "${TARGET_DIR}/.claude/skills/pr" 2>/dev/null || :
 }
 
+# Deep-merge each fragment in merge/ into its target: keys in the fragment win,
+# every other key the tool keeps (hooks, plugins, machine paths) is preserved.
+# "check" only reports; "apply" writes, and only when the result differs.
+merge_json_files() {
+  local mode="$1" rel live fragment merged current tmp
+  for rel in "${MERGED_FILES[@]}"; do
+    live="${TARGET_DIR}/${rel}"
+    fragment="${MERGE_DIR}/${rel}"
+    if [ -L "${live}" ]; then
+      echo "Refusing to merge into ${live}: it is a symlink, expected a regular file" >&2
+      return 1
+    fi
+    if [ -e "${live}" ]; then
+      if ! current="$(jq --indent 2 . "${live}" 2>/dev/null)"; then
+        echo "Refusing to merge into ${live}: it is not valid JSON" >&2
+        return 1
+      fi
+      merged="$(jq --indent 2 -s '.[0] * .[1]' "${live}" "${fragment}")"
+    else
+      current=""
+      merged="$(jq --indent 2 . "${fragment}")"
+    fi
+    [ "${merged}" = "${current}" ] && continue
+    if [ "${mode}" = check ]; then
+      echo "MERGE: ${fragment#"${DOTFILES_DIR}/"} => ${rel}"
+      continue
+    fi
+    mkdir -p -- "$(dirname -- "${live}")"
+    tmp="$(mktemp "${live}.merge.XXXXXX")"
+    # Keep the existing file's mode; write beside it so the rename is atomic.
+    [ -e "${live}" ] && cp -p -- "${live}" "${tmp}"
+    printf '%s\n' "${merged}" > "${tmp}"
+    mv -- "${tmp}" "${live}"
+  done
+}
+
 case "${1:-}" in
   check)
     if skill_lock_needs_adoption; then
@@ -162,6 +211,7 @@ case "${1:-}" in
     else
       run_stow --simulate --verbose=2
     fi
+    merge_json_files check
     ;;
   install)
     if skill_lock_needs_adoption; then
@@ -171,6 +221,7 @@ case "${1:-}" in
     drop_stale_pr_skill_links
     adopt_skill_lock
     run_stow
+    merge_json_files apply
     ;;
   restow)
     if skill_lock_needs_adoption; then
@@ -180,10 +231,13 @@ case "${1:-}" in
     drop_stale_pr_skill_links
     adopt_skill_lock
     run_stow --restow
+    merge_json_files apply
     ;;
   uninstall)
     drop_stale_codex_hook_link
     drop_stale_pr_skill_links
+    # Merged files are left as they are: they hold the tools' own state too,
+    # and which keys came from merge/ is not recorded.
     run_stow --delete
     ;;
   *)
