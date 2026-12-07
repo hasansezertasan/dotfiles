@@ -30,8 +30,12 @@ the real file, without admin rights and without locking the settings.
 explicitly, in `MERGED_FILES`, just as it lists `PACKAGES`. `install` and
 `restow` deep-merge each fragment, with fragment keys winning. They write only
 when the result changes, and they keep the file mode. `check` reports a pending
-merge without writing it. A settings file that is a symlink or is not valid
-JSON is refused. `uninstall` does not change the file.
+merge without writing it. `install` and `restow` check each target before Stow
+runs, and refuse one that is a symlink, is not a readable and writable regular
+file, or is not a single JSON object. A stream of several values matters most:
+merging it would silently drop the fragment. Just before the rename, the merge
+re-reads the target and stops if another tool saved it in the meantime, so
+that save is not lost. `uninstall` does not change the file.
 
 The `--settings` alias was rejected because a launch without the alias, such
 as the desktop app, an IDE or Orca, would use the 30-day default and could
@@ -45,8 +49,9 @@ was rejected for the reasons above.
   Claude Code session on a new machine after `./link.sh install`.
 * Good, because hooks, plugins and auto-mode context stay local and
   untracked.
-* Bad, because a change made with `/config` to a managed key is not saved back
-  to the repository, and the next merge overwrites it.
+* Bad, because an in-app change to a managed key (`/model`, `/effort`,
+  `/config`) is not saved back to the repository, and the next merge overwrites
+  it.
   The global `CLAUDE.md` tells agents to change managed keys in the fragment
   and run `link.sh restow`.
 * Bad, because `link.sh` now requires `jq`. The Brewfile already installs it.

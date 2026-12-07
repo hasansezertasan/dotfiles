@@ -200,9 +200,11 @@ the keys in `~/.dotfiles/merge/.claude/settings.json`.
 and the repository value wins.
 To change one of those keys, edit the repository file
 and run `~/.dotfiles/link.sh restow`.
-Do not change it only in `~/.claude/settings.json`, with `/config`,
+Do not change it only in `~/.claude/settings.json`,
+with `/model`, `/effort` or `/config`,
 or with the `update-config` skill:
 the next merge silently puts the repository value back.
+If `restow` reports that the file changed while merging, run it again.
 Change every other key in `~/.claude/settings.json` as usual.
 
 ## Investigating Git repositories

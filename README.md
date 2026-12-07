@@ -119,10 +119,14 @@ atomic rename. The portable keys (`cleanupPeriodDays`, `attribution`, `model`,
 `merge/.claude/settings.json`. `link.sh install` and `restow` deep-merge that
 fragment into the real file with `jq`: fragment keys win, every other key is
 kept, and the file is rewritten only when something changes. `link.sh check`
-prints a `MERGE:` line when a merge is pending. `uninstall` leaves the file
-alone. A change made with `/config` to a managed key is overwritten on the next
-merge, so make it in the fragment instead. To manage another key, add it to the
-fragment.
+prints a `MERGE:` line when a merge is pending. `install` and `restow` check the
+file before Stow runs. They refuse to merge, and change nothing, when it is not
+a single JSON object in a readable, writable regular file, or when it is a
+symlink. If another tool saves the file during the merge, the merge stops
+without overwriting that save; run it again. `uninstall` leaves the file alone.
+An in-app change to a managed key (`/model`, `/effort`, `/config`) is
+overwritten on the next merge, so make it in the fragment instead. To manage
+another key, add it to the fragment.
 
 The `codex` package manages only `~/.codex/AGENTS.md`, a link that resolves to
 the `claude` package's `CLAUDE.md` so Codex reads the same global instructions.
@@ -201,8 +205,9 @@ It checks that `install` creates every expected link, that `--no-folding`
 leaves `~/.claude` and `~/.config` as real directories, that `uninstall`
 reverses cleanly, and that an existing file is refused rather than overwritten
 or adopted. It also checks that the Claude settings fragment is
-merged without dropping other keys, that `check` does not write it, and that an
-invalid or symlinked settings file is refused.
+merged without dropping other keys or changing the file mode, that `check` and
+`uninstall` do not write it, that an unmergeable settings file is refused before
+anything is linked, and that a save made during the merge is kept.
 
 The `CI` workflow runs all of these on every push to `main` and on every pull
 request. Each uses a pathspec rather than a fixed file list, so a new script or
