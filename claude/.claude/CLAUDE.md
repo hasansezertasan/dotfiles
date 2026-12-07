@@ -134,6 +134,15 @@ Load the `github-voice` skill before drafting any GitHub comment, reply, review 
 If the skill cannot be loaded, tell the user before drafting.
 The approval rule in Critical still applies.
 
+### Maintainer outreach
+
+Load the `oss-pulse` skill before judging whether a repository's maintainer needs help,
+looking up how to contact a maintainer,
+or drafting an offer to help maintain a project
+(co-maintaining, triage, reviews, Dependabot upkeep).
+This also applies when the user shares a maintainer's GitHub profile
+and asks whether to reach out.
+
 ### Review threads
 
 When given a GitHub review thread link, a review link,
