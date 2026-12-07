@@ -201,6 +201,21 @@ and send, reply to, forward, or schedule it only after the user approves that sp
 Prefer a draft (for example Gmail `create_draft`) when the user did not ask to send.
 Approval for one email does not cover the next one or a later edit.
 
+### Claude Code settings
+
+Some keys in `~/.claude/settings.json` are managed from the dotfiles repository:
+the keys in `~/.dotfiles/merge/.claude/settings.json`.
+`~/.dotfiles/link.sh install` and `restow` merge that file into the real one,
+and the repository value wins.
+To change one of those keys, edit the repository file
+and run `~/.dotfiles/link.sh restow`.
+Do not change it only in `~/.claude/settings.json`,
+with `/model`, `/effort` or `/config`,
+or with the `update-config` skill:
+the next merge silently puts the repository value back.
+If `restow` reports that the file changed while merging, run it again.
+Change every other key in `~/.claude/settings.json` as usual.
+
 ## Investigating Git repositories
 
 - When the user provides a Git repository URL, always clone the repository into a fresh temporary directory and investigate its local files.

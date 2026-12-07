@@ -1,0 +1,17 @@
+{
+  "cleanupPeriodDays": 36500,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "model": "opus",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
+  "theme": "dark",
+  "tui": "fullscreen",
+  "skipDangerousModePermissionPrompt": true
+}

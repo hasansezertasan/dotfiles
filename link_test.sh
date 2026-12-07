@@ -363,6 +363,213 @@ test_unrelated_pr_skill_link_survives() {
   rm -rf "${home}"
 }
 
+readonly FRAGMENT="${DOTFILES_DIR}/merge/.claude/settings.json"
+
+# Fail unless no merge temp file is left beside the settings file.
+assert_no_merge_temp() {
+  local leftover
+  for leftover in "$1".merge.*; do
+    if [ -e "${leftover}" ]; then
+      fail "a temporary merge file was left behind: ${leftover##*/}"
+    fi
+  done
+}
+
+test_settings_fragment_is_merged() {
+  echo "the Claude settings fragment is merged into the real settings file"
+  local home live
+  home="$(make_home)"
+  live="${home}/.claude/settings.json"
+
+  # A fresh home gets the fragment as a regular file with the umask's mode.
+  (umask 022 && run_link "${home}" install > /dev/null)
+  if [ -L "${live}" ] || [ ! -f "${live}" ]; then
+    fail ".claude/settings.json was not created as a regular file"
+  elif ! jq -e --slurpfile f "${FRAGMENT}" '. == $f[0]' "${live}" > /dev/null; then
+    fail "a fresh .claude/settings.json differs from the fragment"
+  fi
+  if [ -z "$(find "${live}" -perm 644)" ]; then
+    fail "a fresh .claude/settings.json did not get mode 644 under umask 022"
+  fi
+
+  # An existing file keeps the tools' own keys; fragment keys win, and
+  # nested objects merge key by key. 640 differs from mktemp's 0600, so this
+  # proves the mode is copied rather than left at the temp file's default.
+  printf '%s\n' \
+    '{"hooks":{"Stop":[{"hooks":[]}]},"cleanupPeriodDays":30,"modelSettings":{"other-model":{"effortLevel":"low"}}}' \
+    > "${live}"
+  chmod 640 "${live}"
+  run_link "${home}" restow > /dev/null
+  jq -e '.hooks.Stop | length == 1' "${live}" > /dev/null \
+    || fail "merge dropped a key the fragment does not manage"
+  jq -e --slurpfile f "${FRAGMENT}" \
+    '.cleanupPeriodDays == $f[0].cleanupPeriodDays' "${live}" > /dev/null \
+    || fail "merge did not let the fragment win a conflicting key"
+  jq -e '.modelSettings["other-model"].effortLevel == "low"' "${live}" > /dev/null \
+    || fail "merge replaced a nested object instead of merging it"
+  if [ -z "$(find "${live}" -perm 640)" ]; then
+    fail "merge did not keep the existing file mode"
+  fi
+  assert_no_merge_temp "${live}"
+
+  # A run with nothing to change leaves the file untouched, and check reports
+  # nothing to merge. Backdating the file makes a rewrite visible without
+  # depending on a platform's ls time format.
+  local marker="${home}/marker" output
+  touch -t 200101010000 "${marker}"
+  touch -t 200001010000 "${live}"
+  run_link "${home}" restow > /dev/null
+  if [ "${live}" -nt "${marker}" ]; then
+    fail "an up-to-date settings file was rewritten"
+  fi
+  output="$(run_link "${home}" check 2>&1)"
+  if grep -q '^MERGE:' <<< "${output}"; then
+    fail "check reported a merge for an up-to-date settings file"
+  fi
+
+  # uninstall leaves the merged file, with the tools' keys, in place.
+  run_link "${home}" uninstall > /dev/null
+  if [ ! -f "${live}" ] || ! jq -e '.hooks.Stop' "${live}" > /dev/null; then
+    fail "uninstall removed or changed the merged settings file"
+  fi
+
+  rm -rf "${home}"
+}
+
+test_check_does_not_merge() {
+  echo "check reports a pending merge without writing it"
+  local home live output
+  home="$(make_home)"
+  live="${home}/.claude/settings.json"
+
+  output="$(run_link "${home}" check 2>&1)"
+  if ! grep -q '^MERGE: merge/.claude/settings.json' <<< "${output}"; then
+    fail "check did not report the merge for a fresh home"
+  fi
+  if [ -e "${live}" ]; then
+    fail "check created .claude/settings.json"
+  fi
+
+  mkdir -p "${home}/.claude"
+  printf '%s\n' '{"cleanupPeriodDays":30}' > "${live}"
+  output="$(run_link "${home}" check 2>&1)"
+  if ! grep -q '^MERGE: merge/.claude/settings.json' <<< "${output}"; then
+    fail "check did not report the pending settings merge"
+  fi
+  if [ "$(cat "${live}")" != '{"cleanupPeriodDays":30}' ]; then
+    fail "check modified .claude/settings.json"
+  fi
+
+  rm -rf "${home}"
+}
+
+test_unmergeable_settings_are_refused() {
+  echo "unmergeable settings files are refused before anything is linked"
+  local home live content output
+  home="$(make_home)"
+  live="${home}/.claude/settings.json"
+  mkdir -p "${home}/.claude"
+
+  # Each must be refused with a clear message, left unchanged, and stop
+  # install before Stow links anything. Two concatenated objects matter most:
+  # merging that stream would silently drop the fragment.
+  for content in '{not json' '' '[]' 'null' '{"a":1}{"b":2}'; do
+    printf '%s' "${content}" > "${live}"
+    if output="$(run_link "${home}" install 2>&1)"; then
+      fail "install succeeded despite settings content '${content}'"
+    fi
+    if ! grep -q '^Refusing to merge into .*settings.json' <<< "${output}"; then
+      fail "settings content '${content}' was not refused with a clear message"
+    fi
+    if [ "$(cat "${live}")" != "${content}" ]; then
+      fail "settings content '${content}' was modified"
+    fi
+    if [ -n "$(find "${home}" -type l)" ]; then
+      fail "install linked packages despite settings content '${content}'"
+      run_link "${home}" uninstall > /dev/null 2>&1 || :
+    fi
+    assert_no_merge_temp "${live}"
+  done
+
+  # A directory is reported as such, not as invalid JSON.
+  rm -f "${live}"
+  mkdir "${live}"
+  output="$(run_link "${home}" restow 2>&1)" && fail "restow succeeded despite a directory at the settings path"
+  grep -q 'not a readable regular file' <<< "${output}" \
+    || fail "a directory at the settings path was not reported as such"
+  rmdir "${live}"
+
+  # A read-only file is refused before anything is linked, and no temp file
+  # is left behind.
+  printf '%s\n' '{}' > "${live}"
+  chmod 400 "${live}"
+  if output="$(run_link "${home}" install 2>&1)"; then
+    fail "install succeeded despite a read-only settings file"
+  fi
+  grep -q 'not writable' <<< "${output}" \
+    || fail "a read-only settings file was not reported as such"
+  if [ "$(cat "${live}")" != '{}' ]; then
+    fail "a read-only settings file was modified"
+  fi
+  if [ -n "$(find "${home}" -type l)" ]; then
+    fail "install linked packages despite a read-only settings file"
+    run_link "${home}" uninstall > /dev/null 2>&1 || :
+  fi
+  assert_no_merge_temp "${live}"
+  chmod 600 "${live}"
+
+  # A symlink is neither replaced nor written through.
+  rm -f "${live}"
+  printf '%s\n' '{}' > "${home}/elsewhere.json"
+  ln -s "${home}/elsewhere.json" "${live}"
+  if run_link "${home}" restow > /dev/null 2>&1; then
+    fail "restow succeeded despite a symlinked settings file"
+  fi
+  if [ ! -L "${live}" ] || [ "$(cat "${home}/elsewhere.json")" != '{}' ]; then
+    fail "a symlinked settings file was replaced or written through"
+  fi
+
+  rm -rf "${home}"
+}
+
+test_concurrent_write_is_not_lost() {
+  echo "a settings write made while the merge computes is kept, not overwritten"
+  local home bin live real_jq
+  home="$(make_home)"
+  bin="$(make_home)"
+  live="${home}/.claude/settings.json"
+  real_jq="$(command -v jq)"
+  mkdir -p "${home}/.claude"
+  printf '%s\n' '{"tool":1}' > "${live}"
+
+  # Stand in for Claude Code saving the file between the merge's read and its
+  # rename: the second merge computation (restow's apply, after its preflight
+  # check) rewrites the live file before handing over to the real jq.
+  cat > "${bin}/jq" <<EOF
+#!/usr/bin/env bash
+case "\$*" in
+  *'.[0] * .[1]'*)
+    n=\$((\$(cat "${bin}/count" 2>/dev/null || echo 0) + 1))
+    echo "\${n}" > "${bin}/count"
+    [ "\${n}" -ne 2 ] || printf '%s\n' '{"tool":2}' > "${live}"
+    ;;
+esac
+exec "${real_jq}" "\$@"
+EOF
+  chmod +x "${bin}/jq"
+
+  if PATH="${bin}:${PATH}" run_link "${home}" restow > /dev/null 2>&1; then
+    fail "restow succeeded although the settings file changed during the merge"
+  fi
+  if [ "$(cat "${live}")" != '{"tool":2}' ]; then
+    fail "a settings write made during the merge was overwritten"
+  fi
+  assert_no_merge_temp "${live}"
+
+  run_link "${home}" uninstall > /dev/null 2>&1 || :
+  rm -rf "${home}" "${bin}"
+}
+
 test_usage_is_rejected() {
   echo "an unknown subcommand exits non-zero"
   local home
@@ -380,6 +587,24 @@ if ! command -v stow > /dev/null 2>&1; then
   exit 1
 fi
 
+if ! command -v jq > /dev/null 2>&1; then
+  echo "jq is required. Install it with: brew install jq" >&2
+  exit 1
+fi
+
+# A mise shim for jq would run mise inside each scratch HOME, which reads the
+# linked mise config and records it under .local/state. Put the real binary
+# first so the scratch HOME holds only what link.sh creates.
+for jq_bin in $(type -ap jq); do
+  case "${jq_bin}" in
+    */mise/shims/*) ;;
+    *)
+      PATH="$(dirname -- "${jq_bin}"):${PATH}"
+      break
+      ;;
+  esac
+done
+
 test_install_creates_expected_links
 test_shared_directories_are_not_links
 test_uninstall_removes_every_link
@@ -391,6 +616,10 @@ test_unrelated_dangling_link_survives
 test_recreated_hook_file_is_recovered
 test_stale_pr_skill_links_are_dropped
 test_unrelated_pr_skill_link_survives
+test_settings_fragment_is_merged
+test_check_does_not_merge
+test_unmergeable_settings_are_refused
+test_concurrent_write_is_not_lost
 test_usage_is_rejected
 
 if [ "${failures}" -ne 0 ]; then
