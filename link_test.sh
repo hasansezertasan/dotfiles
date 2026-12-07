@@ -499,14 +499,21 @@ test_unmergeable_settings_are_refused() {
     || fail "a directory at the settings path was not reported as such"
   rmdir "${live}"
 
-  # A read-only file is refused and no temp file is left behind.
+  # A read-only file is refused before anything is linked, and no temp file
+  # is left behind.
   printf '%s\n' '{}' > "${live}"
   chmod 400 "${live}"
-  if run_link "${home}" restow > /dev/null 2>&1; then
-    fail "restow succeeded despite a read-only settings file"
+  if output="$(run_link "${home}" install 2>&1)"; then
+    fail "install succeeded despite a read-only settings file"
   fi
+  grep -q 'not writable' <<< "${output}" \
+    || fail "a read-only settings file was not reported as such"
   if [ "$(cat "${live}")" != '{}' ]; then
     fail "a read-only settings file was modified"
+  fi
+  if [ -n "$(find "${home}" -type l)" ]; then
+    fail "install linked packages despite a read-only settings file"
+    run_link "${home}" uninstall > /dev/null 2>&1 || :
   fi
   assert_no_merge_temp "${live}"
   chmod 600 "${live}"

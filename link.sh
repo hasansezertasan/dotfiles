@@ -186,6 +186,10 @@ read_merge_target() {
     refuse_merge "${live}" "it is not a readable regular file"
     return 1
   fi
+  if [ ! -w "${live}" ]; then
+    refuse_merge "${live}" "it is not writable"
+    return 1
+  fi
   if ! jq -e -s 'length == 1 and (.[0] | type == "object")' "${live}" > /dev/null 2>&1; then
     refuse_merge "${live}" "it is not a single JSON object"
     return 1
@@ -210,10 +214,6 @@ write_merge_target() {
   fi
   printf '%s\n' "${merged}" > "${MERGE_TMP}" || return 1
   if [ -e "${live}" ]; then
-    if [ ! -w "${live}" ]; then
-      refuse_merge "${live}" "it is not writable"
-      return 1
-    fi
     now="$(read_merge_target "${live}")" || return 1
   else
     now=""
