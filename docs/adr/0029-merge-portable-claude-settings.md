@@ -47,9 +47,12 @@ was rejected for the reasons above.
   untracked.
 * Bad, because a change made with `/config` to a managed key is not saved back
   to the repository, and the next merge overwrites it.
+  The global `CLAUDE.md` tells agents to change managed keys in the fragment
+  and run `link.sh restow`.
 * Bad, because `link.sh` now requires `jq`. The Brewfile already installs it.
 * Bad, because a key removed from the fragment stays in the live file until it
-  is removed by hand.
+  is removed by hand. The repository `AGENTS.md` requires that step in
+  the same change.
 
 ## Related Research
 
