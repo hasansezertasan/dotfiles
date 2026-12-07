@@ -34,8 +34,10 @@ merge without writing it. `install` and `restow` check each target before Stow
 runs, and refuse one that is a symlink, is not a readable and writable regular
 file, or is not a single JSON object. A stream of several values matters most:
 merging it would silently drop the fragment. Just before the rename, the merge
-re-reads the target and stops if another tool saved it in the meantime, so
-that save is not lost. `uninstall` does not change the file.
+re-reads the target and stops if another tool saved it in the meantime. This
+narrows the race but cannot close it: Claude Code, Orca and Open Island take no
+lock, so a save between that re-read and the rename is still overwritten.
+`uninstall` does not change the file.
 
 The `--settings` alias was rejected because a launch without the alias, such
 as the desktop app, an IDE or Orca, would use the 30-day default and could
@@ -55,6 +57,8 @@ was rejected for the reasons above.
   The global `CLAUDE.md` tells agents to change managed keys in the fragment
   and run `link.sh restow`.
 * Bad, because `link.sh` now requires `jq`. The Brewfile already installs it.
+* Bad, because a merge that runs while a session saves settings can, in a short
+  window, overwrite that save. Run it while no session is changing settings.
 * Bad, because a key removed from the fragment stays in the live file until it
   is removed by hand. The repository `AGENTS.md` requires that step in
   the same change.

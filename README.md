@@ -122,8 +122,11 @@ kept, and the file is rewritten only when something changes. `link.sh check`
 prints a `MERGE:` line when a merge is pending. `install` and `restow` check the
 file before Stow runs. They refuse to merge, and change nothing, when it is not
 a single JSON object in a readable, writable regular file, or when it is a
-symlink. If another tool saves the file during the merge, the merge stops
-without overwriting that save; run it again. `uninstall` leaves the file alone.
+symlink. If another tool saves the file while the merge computes, the merge
+stops without overwriting that save; run it again. A save in the instant
+between that last check and the rename can still be lost, because Claude Code
+takes no lock, so run the merge while no session is changing settings.
+`uninstall` leaves the file alone.
 An in-app change to a managed key (`/model`, `/effort`, `/config`) is
 overwritten on the next merge, so make it in the fragment instead. To manage
 another key, add it to the fragment.

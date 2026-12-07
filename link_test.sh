@@ -533,7 +533,7 @@ test_unmergeable_settings_are_refused() {
 }
 
 test_concurrent_write_is_not_lost() {
-  echo "a settings write made during the merge is kept, not overwritten"
+  echo "a settings write made while the merge computes is kept, not overwritten"
   local home bin live real_jq
   home="$(make_home)"
   bin="$(make_home)"

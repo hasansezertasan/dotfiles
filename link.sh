@@ -200,6 +200,8 @@ read_merge_target() {
 # Write the merged content beside the target and rename it into place, unless
 # the target changed since it was read: Claude Code, Orca and Open Island
 # rewrite the file while running, and renaming over their write would lose it.
+# They take no lock, so this narrows the race rather than closing it: a save
+# between the re-read below and the rename is still overwritten.
 write_merge_target() {
   local live="$1" merged="$2" current="$3" now
   mkdir -p -- "$(dirname -- "${live}")" || return 1
