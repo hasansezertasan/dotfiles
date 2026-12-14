@@ -60,9 +60,12 @@ action passes.
 Always open a PR with "Allow edits by maintainers" checked.
 `gh pr create` turns it on by default:
 never pass `--no-maintainer-edit`.
-If it is off on a PR you opened, turn it on with
-`gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F maintainer_can_modify=true`.
-GitHub offers the setting only for PRs from a fork.
+If it is off on a PR you opened, turn it on from the repository checkout with
+`gh api -X PATCH 'repos/{owner}/{repo}/pulls/<number>' -F maintainer_can_modify=true`;
+`gh` fills in the owner, repository and host from the checkout.
+If the user turned it off, leave it off.
+GitHub offers the setting only for PRs from a personal fork;
+for a PR from an organization-owned fork, say that it is unavailable.
 
 ### Renovate
 
