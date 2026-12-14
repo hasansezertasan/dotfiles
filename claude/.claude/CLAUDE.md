@@ -55,6 +55,25 @@ Same format as the commit message,
 so the [Conventional Pull Request](https://github.com/marketplace/actions/conventional-pull-request)
 action passes.
 
+### Forks and maintainer edits
+
+Open a PR from a branch on the user's personal fork, even when they can push to the upstream repository,
+unless the user says otherwise.
+Create the fork with `gh repo fork --remote` if it does not exist yet.
+Push to the upstream repository only when a fork is not possible:
+the repository belongs to the user, or forking is disabled.
+
+GitHub offers "Allow edits by maintainers" only for PRs from a personal fork.
+For a PR from an organization-owned fork, say that it is unavailable.
+
+For a PR from a personal fork, always open it with the setting checked.
+`gh pr create` turns it on by default:
+never pass `--no-maintainer-edit`.
+If it is off on such a PR you opened, turn it on with
+`gh api --hostname <host> -X PATCH repos/<owner>/<repo>/pulls/<number> -F maintainer_can_modify=true`,
+taking the host, owner, repository and number from the PR URL.
+If the user turned it off, leave it off.
+
 ### Renovate
 
 Prefer a native manager over a `customManager`.
