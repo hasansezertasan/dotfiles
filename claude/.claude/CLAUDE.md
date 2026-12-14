@@ -55,7 +55,13 @@ Same format as the commit message,
 so the [Conventional Pull Request](https://github.com/marketplace/actions/conventional-pull-request)
 action passes.
 
-### Maintainer edits
+### Forks and maintainer edits
+
+Open a PR from a branch on the user's personal fork, even when they can push to the upstream repository,
+unless the user says otherwise.
+Create the fork with `gh repo fork --remote` if it does not exist yet.
+Push to the upstream repository only when a fork is not possible:
+the repository belongs to the user, or forking is disabled.
 
 GitHub offers "Allow edits by maintainers" only for PRs from a personal fork.
 For a PR from an organization-owned fork, say that it is unavailable.
