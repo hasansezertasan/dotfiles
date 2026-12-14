@@ -55,6 +55,15 @@ Same format as the commit message,
 so the [Conventional Pull Request](https://github.com/marketplace/actions/conventional-pull-request)
 action passes.
 
+### Maintainer edits
+
+Always open a PR with "Allow edits by maintainers" checked.
+`gh pr create` turns it on by default:
+never pass `--no-maintainer-edit`.
+If it is off on a PR you opened, turn it on with
+`gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F maintainer_can_modify=true`.
+GitHub offers the setting only for PRs from a fork.
+
 ### Renovate
 
 Prefer a native manager over a `customManager`.
