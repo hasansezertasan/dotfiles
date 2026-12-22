@@ -1,5 +1,5 @@
 [tools]
-bun = "1.4.5"
+bun = "1.5.0"
 clojure = "latest"
 copier = "9.19.1"
 gcloud = "581.0.0"
