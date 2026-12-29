@@ -464,9 +464,25 @@ ZED_FILE_TYPES=(
   public.plain-text
 )
 
-for file_type in "${ZED_FILE_TYPES[@]}"; do
-  duti -s dev.zed.Zed "${file_type}" all || EXIT_STATUS=1
-done
+# macOS generates a dynamic identifier (dyn.*) for an extension it has no type
+# for, such as .lua. duti derives a different one that macOS rejects with error
+# -50, so ask macOS for the identifiers and pass those to duti instead.
+ZED_CONTENT_TYPES="$(osascript -l JavaScript - "${ZED_FILE_TYPES[@]}" << 'JXA'
+ObjC.import("AppKit");
+function run(fileTypes) {
+  $.NSBundle.bundleWithPath("/System/Library/Frameworks/UniformTypeIdentifiers.framework").load;
+  const UTType = $.NSClassFromString("UTType");
+  return fileTypes.map((fileType) => fileType.startsWith(".")
+    ? ObjC.unwrap(UTType.typeWithFilenameExtension(fileType.slice(1)).identifier)
+    : fileType).join("\n");
+}
+JXA
+)" || EXIT_STATUS=1
+
+while IFS= read -r content_type; do
+  [[ -n "${content_type}" ]] || continue
+  duti -s dev.zed.Zed "${content_type}" all || EXIT_STATUS=1
+done <<< "${ZED_CONTENT_TYPES}"
 
 ###############################################################################
 # Kill affected applications                                                  #
