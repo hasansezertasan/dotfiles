@@ -43,6 +43,8 @@ cask "stats"
 # The tailscale formula above provides the CLI and daemon; this is the menu bar
 # app. They install to different prefixes and coexist.
 cask "tailscale-app"
+# The native Mac client, not the cross-platform telegram-desktop.
+cask "telegram"
 cask "visual-studio-code"
 cask "whatsapp"
 cask "zed"
