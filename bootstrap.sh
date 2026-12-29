@@ -5,9 +5,9 @@ readonly DOTFILES_DIR
 
 COMPUTER_NAME="hasansezertasan"
 LANGUAGES=(en tr)
+# English with Turkish region formats
+LOCALE="en_TR"
 # Read only by the commented-out localization defaults below.
-# shellcheck disable=SC2034
-LOCALE="en_US@currency=USD"
 # shellcheck disable=SC2034
 MEASUREMENT_UNITS="Centimeters"
 SCREENSHOTS_FOLDER="${HOME}/Screenshots"
@@ -17,13 +17,13 @@ SCREENSHOTS_FOLDER="${HOME}/Screenshots"
 # - Shell dependencies & dotfile links
 # - Computer & Host name
 # - Localization
+# - Security
 # - System
 # - Keyboard & Input
 # - Trackpad, mouse, Bluetooth accessories
 # - Screen
 # - Finder
 # - Dock
-# - Mail
 # - Calendar
 # - Terminal
 # - Activity Monitor
@@ -97,7 +97,7 @@ sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.serve
 
 # Set language and text formats
 defaults write NSGlobalDomain AppleLanguages -array "${LANGUAGES[@]}"
-# defaults write NSGlobalDomain AppleLocale -string "$LOCALE"
+defaults write NSGlobalDomain AppleLocale -string "$LOCALE"
 # defaults write NSGlobalDomain AppleMeasurementUnits -string "$MEASUREMENT_UNITS"
 # defaults write NSGlobalDomain AppleMetricUnits -bool true
 
@@ -107,6 +107,28 @@ defaults write NSGlobalDomain AppleLanguages -array "${LANGUAGES[@]}"
 # Set the time zone
 # sudo defaults write /Library/Preferences/com.apple.timezone.auto Active -bool YES
 # sudo systemsetup -setusingnetworktime on
+
+###############################################################################
+# Security                                                                    #
+###############################################################################
+
+# Allow Touch ID for sudo. sudo_local is included by /etc/pam.d/sudo and, unlike
+# that file, survives macOS updates. An existing file is never overwritten, since
+# a broken PAM configuration locks sudo out.
+SUDO_LOCAL="/etc/pam.d/sudo_local"
+if grep -Eqs '^auth[[:space:]]+sufficient[[:space:]]+pam_tid\.so' "${SUDO_LOCAL}"; then
+  echo "Touch ID for sudo is already enabled"
+elif [[ -e "${SUDO_LOCAL}" ]]; then
+  echo "Touch ID for sudo not enabled: ${SUDO_LOCAL} already exists" >&2
+  EXIT_STATUS=1
+else
+  echo "auth       sufficient     pam_tid.so" |
+    sudo tee "${SUDO_LOCAL}" > /dev/null &&
+    sudo chmod 444 "${SUDO_LOCAL}" || EXIT_STATUS=1
+fi
+
+# Turn on the application firewall
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on || EXIT_STATUS=1
 
 ###############################################################################
 # System                                                                      #
@@ -128,13 +150,28 @@ defaults write NSGlobalDomain AppleLanguages -array "${LANGUAGES[@]}"
 # sudo nvram SystemAudioVolume=" "
 # sudo nvram StartupMute=%01
 
+# Use dark mode (takes full effect at the next login)
+defaults write NSGlobalDomain AppleInterfaceStyle -string "Dark"
+
+# Turn off Siri
+defaults write com.apple.assistant.support "Assistant Enabled" -bool false
+
 # Menu bar: show battery percentage
 # Lives in Control Center's per-host domain since Big Sur; the old
 # com.apple.menuextra.battery ShowPercent key is a no-op
 defaults -currentHost write com.apple.controlcenter BatteryShowPercentage -bool true
 
+# Menu bar: show the energy mode with the battery
+defaults -currentHost write com.apple.controlcenter BatteryShowEnergyMode -bool true
+
+# Menu bar: hide the input menu
+defaults write com.apple.TextInputMenu visible -bool false
+
 # Disable opening and closing window animations
 defaults write NSGlobalDomain NSAutomaticWindowAnimationsEnabled -bool false
+
+# Remove the gaps between tiled windows
+defaults write com.apple.WindowManager EnableTiledWindowMargins -bool false
 
 # Increase window resize speed for Cocoa applications
 # defaults write NSGlobalDomain NSWindowResizeTime -float 0.001
@@ -195,6 +232,10 @@ defaults write NSGlobalDomain InitialKeyRepeat -int 15
 # Disable auto-correct
 defaults write NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false
 
+# Disable automatic capitalization and the double-space period shortcut
+defaults write NSGlobalDomain NSAutomaticCapitalizationEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticPeriodSubstitutionEnabled -bool false
+
 # 5. Disable Option + Command + Space (Spotlight Finder Search)
 # Key 65 is the symbolic hotkey for "Show Finder search window"
 defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 65 "<dict><key>enabled</key><false/></dict>"
@@ -240,6 +281,9 @@ defaults write com.apple.screencapture type -string "png"
 
 # Disable shadow in screenshots
 defaults write com.apple.screencapture disable-shadow -bool true
+
+# Include the pointer in screenshots
+defaults write com.apple.screencapture showsCursor -bool true
 
 # Enable subpixel font rendering on non-Apple LCDs
 defaults write NSGlobalDomain AppleFontSmoothing -int 2
@@ -343,45 +387,6 @@ defaults write com.apple.dock show-recents -bool false
 dockutil --no-restart --remove all || EXIT_STATUS=1
 
 ###############################################################################
-# Mail                                                                        #
-###############################################################################
-
-# Display emails in threaded mode
-defaults write com.apple.mail DraftsViewerAttributes -dict-add "DisplayInThreadedMode" -string "yes"
-
-# Disable send and reply animations in Mail.app
-defaults write com.apple.mail DisableReplyAnimations -bool true
-defaults write com.apple.mail DisableSendAnimations -bool true
-
-# Copy email addresses as `foo@example.com` instead of `Foo Bar <foo@example.com>` in Mail.app
-defaults write com.apple.mail AddressesIncludeNameOnPasteboard -bool false
-
-# Disable inline attachments (just show the icons)
-defaults write com.apple.mail DisableInlineAttachmentViewing -bool true
-
-# Disable automatic spell checking
-defaults write com.apple.mail SpellCheckingBehavior -string "NoSpellCheckingEnabled"
-
-# Disable sound for incoming mail
-defaults write com.apple.mail MailSound -string ""
-
-# Disable sound for other mail actions
-defaults write com.apple.mail PlayMailSounds -bool false
-
-# Mark all messages as read when opening a conversation
-defaults write com.apple.mail ConversationViewMarkAllAsRead -bool true
-
-# Disable including results from trash in search
-defaults write com.apple.mail IndexTrash -bool false
-
-# Automatically check for new message (not every 5 minutes)
-defaults write com.apple.mail AutoFetch -bool true
-defaults write com.apple.mail PollTime -string "-1"
-
-# Show most recent message at the top in conversations
-defaults write com.apple.mail ConversationViewSortDescending -bool true
-
-###############################################################################
 # Calendar                                                                    #
 ###############################################################################
 
@@ -418,7 +423,7 @@ defaults write com.apple.ActivityMonitor OpenMainWindow -bool true
 defaults write com.apple.ActivityMonitor IconType -int 5
 
 # Show all processes in Activity Monitor
-defaults write com.apple.ActivityMonitor ShowCategory -int 0
+defaults write com.apple.ActivityMonitor ShowCategory -int 100
 
 # Sort Activity Monitor results by CPU usage
 defaults write com.apple.ActivityMonitor SortColumn -string "CPUUsage"
@@ -453,8 +458,9 @@ defaults write com.apple.commerce AutoUpdateRestartRequired -bool true
 # Extensions, plus the UTI that extensionless files (LICENSE, etc.) are
 # content-sniffed as
 ZED_FILE_TYPES=(
-  .cfg .flake8 .gitattributes .gitignore .in .ini .js .json .jsonl .jsonc
-  .lock .md .opml .py .python-version .rst .toml .ts .txt .xml .yaml .yml
+  .bash .cfg .css .flake8 .gitattributes .gitignore .go .in .ini .js .json
+  .jsonl .jsonc .jsx .lock .lua .md .opml .py .python-version .rs .rst .sh
+  .sql .toml .ts .tsx .txt .xml .yaml .yml .zsh
   public.plain-text
 )
 
@@ -466,7 +472,7 @@ done
 # Kill affected applications                                                  #
 ###############################################################################
 
-for app in "Activity Monitor" "Address Book" "Calendar" "Contacts" "Dock" "Finder" "Mail" "Safari" "SystemUIServer" "iCal"; do
+for app in "Activity Monitor" "Address Book" "Calendar" "Contacts" "Dock" "Finder" "Safari" "SystemUIServer" "iCal"; do
   killall "${app}" &> /dev/null || true
 done
 
