@@ -30,5 +30,6 @@ in parallel in many worktrees. A rule alone still depends on being followed.
   arrays ([ADR 0029](0029-merge-portable-claude-settings.md)), so it would drop
   the `PreToolUse` hooks that other tools add.
 * The hook must be installed once per machine with the skill's
-  `install_guard.sh`, and Codex must be told to trust it.
+  `install_guard.sh`, and Codex must be told to trust it. The README has the
+  steps.
 * Pi has no hook, so there only the rule applies.
