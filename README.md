@@ -229,3 +229,16 @@ under `.agents/skills/` are tracked as `linguist-generated` content (see
 ```sh
 npx skills experimental_install
 ```
+
+### Hook for opening PRs and issues
+
+`bootstrap.sh` does not install this one. The personal `pr` skill has a hook that
+blocks `gh pr create` and `gh issue create` until existing work was checked
+([ADR 0031](docs/adr/0031-check-for-existing-work-before-publishing.md)). Once
+the skill is linked, run this once per machine:
+
+```sh
+bash ~/.agents/skills/pr/scripts/install_guard.sh
+```
+
+Then open `/hooks` in Codex and trust the new hook. Codex skips it until then.

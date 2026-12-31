@@ -30,6 +30,20 @@ Typing `/pr` is that approval for opening the PR it describes,
 as long as the diff has not changed since and no review finding is unresolved;
 otherwise ask first.
 
+Before starting a fix, and again before opening a PR or filing an issue,
+check whether the work already exists:
+the user's own open PRs, open PRs that touch the same files, and branches with a similar name.
+Read the diff of each match and name the matches when asking for approval.
+An empty or failed search is not proof:
+a quoted `gh search` matches only the exact phrase.
+File an issue only for a problem someone would hit in practice,
+and say who and how when asking.
+The `pr` skill's `existing_work.py` does this check.
+Run it even when nothing blocks you:
+the hook that blocks `gh pr create` and `gh issue create` without it
+is installed separately, with the skill's `install_guard.sh`.
+Never work around that hook.
+
 ## Conventions
 
 Apply these in every project
